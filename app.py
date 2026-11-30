@@ -314,13 +314,13 @@ def main():
     [data-testid="stVerticalBlock"]{gap:0!important}
     [data-testid="stElementContainer"]:has(style){display:none}
     .stApp{--stage-w:min(100vw,177.777778dvh);--stage-h:min(56.25vw,100dvh)}
-    .campaign-host{height:100dvh;width:100vw;display:grid;place-items:center;background:#1d2645}
+    .campaign-host{position:relative;height:100dvh;width:100vw;display:grid;place-items:center;background:#1d2645;overflow:hidden}
     .campaign{--motion-cycle:4s;position:relative;width:var(--stage-w);aspect-ratio:16/9;
-      container-type:inline-size;overflow:hidden;background:#1d2645;color:#f4f6fa;
+      container-type:inline-size;overflow:hidden;background:transparent;color:#f4f6fa;
       font-family:'Open Sans',Arial,sans-serif;font-weight:800}
     .campaign *{box-sizing:border-box}
     .campaign p{margin:0;line-height:1.1;font-weight:inherit}
-    .campaign-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+    .campaign-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;transform:scale(1.04);pointer-events:none}
     .campaign-cash{position:absolute;right:-4.167%;top:-5.556%;width:42.708%;height:42.685%;object-fit:contain;pointer-events:none}
     .campaign-tag{position:absolute;right:8.854%;top:3.704%;width:13.021%;height:29.537%;object-fit:contain;transform:rotate(10deg);pointer-events:none}
     .campaign-logo{position:absolute;left:6.25%;top:8.333%;width:36.458%;height:15%;object-fit:contain;object-position:left}
@@ -390,8 +390,9 @@ def render_campaign(art):
     percent = f"{progress:.2%}".replace(".", ",")
     width = min(100.0, max(0.0, progress * 100))
     st.markdown(
-        f'<div class="campaign-host"><div class="campaign">'
+        f'<div class="campaign-host">'
         f'<img class="campaign-bg" src="{art["fundo-estadio.jpg"]}" alt="">'
+        f'<div class="campaign">'
         f'<img class="campaign-cash" src="{art["cedulas.png"]}" alt="">'
         f'<img class="campaign-tag" src="{art["etiqueta-desconto.png"]}" alt="">'
         f'<img class="campaign-logo" src="{art["logo-maratona-de-ofertas.png"]}" alt="Maratona de Ofertas">'
