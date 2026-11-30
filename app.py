@@ -9,7 +9,8 @@ TOKEN = ""
 Only Streamlit and Python's standard library are required. The official report's
 business filters and date scope are translated to paginated SOQL, avoiding the
 report execution quota. Business-unit scope uses the enterprise, overriding the
-report's Opportunity unit filter. Period date = confirmation 2.0, falling back to sale date
+report's Opportunity unit filter; Opportunity's unit is a third fallback when
+neither enterprise source has a unit. Period date = confirmation 2.0, falling back to sale date
 when confirmation is empty, matching the source sheet's Data Corrigida formula.
 """
 from datetime import date, datetime, timedelta, timezone
@@ -226,20 +227,20 @@ def sales_query(metadata, today):
     period = (f"((DataConfirmacaoVenda2__c >= {START} AND DataConfirmacaoVenda2__c <= {last}) OR "
               f"(DataConfirmacaoVenda2__c = null AND DataVenda__c >= {START} AND DataVenda__c <= {last}))")
     return ("SELECT Id, IDOportunidade__c, DataConfirmacaoVenda2__c, DataVenda__c, "
-            "Valor_Real_de_Venda__c, Empreendimento__r.UnidadeDeNegocio__c, "
+            "Valor_Real_de_Venda__c, Unidade_De_Neg_cio__c, Empreendimento__r.UnidadeDeNegocio__c, "
             "Cotacao__r.Empreendimento__r.UnidadeDeNegocio__c FROM Opportunity WHERE " + report_where(metadata) +
             " AND " + period + " ORDER BY Id ASC")
 
 
 def enterprise_unit(row):
-    """Enterprise master data takes precedence over Opportunity's copied unit."""
+    """Prefer enterprise, then current quote's enterprise, then Opportunity."""
     enterprise = row.get("Empreendimento__r")
-    if enterprise is not None:
+    if enterprise and enterprise.get("UnidadeDeNegocio__c"):
         return enterprise.get("UnidadeDeNegocio__c")
     enterprise = (row.get("Cotacao__r") or {}).get("Empreendimento__r")
-    if enterprise is not None:
+    if enterprise and enterprise.get("UnidadeDeNegocio__c"):
         return enterprise.get("UnidadeDeNegocio__c")
-    return None
+    return row.get("Unidade_De_Neg_cio__c")
 
 
 @st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False, max_entries=4)
