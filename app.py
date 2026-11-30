@@ -8,7 +8,8 @@ TOKEN = ""
 
 Only Streamlit and Python's standard library are required. The official report's
 business filters and date scope are translated to paginated SOQL, avoiding the
-report execution quota. Period date = confirmation 2.0, falling back to sale date
+report execution quota. Business-unit scope uses the enterprise, overriding the
+report's Opportunity unit filter. Period date = confirmation 2.0, falling back to sale date
 when confirmation is empty, matching the source sheet's Data Corrigida formula.
 """
 from datetime import date, datetime, timedelta, timezone
@@ -36,6 +37,7 @@ VALUE_FIELD = "Opportunity.Valor_Real_de_Venda__c"
 ID_FIELD = "Opportunity.IDOportunidade__c"
 SAO_PAULO = timezone(timedelta(hours=-3))
 REFRESH_SECONDS = 15 * 60
+BUSINESS_UNIT = "Direcional"
 
 
 class DataError(Exception):
@@ -182,6 +184,12 @@ def report_where(metadata):
                "Opportunity.Unidade_De_Neg_cio__c": "Unidade_De_Neg_cio__c"}
     clauses = []
     for rule in definition.get("reportFilters", []):
+        if rule.get("column") == "Opportunity.Unidade_De_Neg_cio__c":
+            if rule.get("operator") != "equals" or rule.get("value") != BUSINESS_UNIT:
+                raise DataError("A unidade de negócio do relatório mudou. Revise a seleção por empreendimento.")
+            # Authorized override: use the enterprise's unit, never the field
+            # copied onto Opportunity. Eligibility is resolved after extraction.
+            continue
         field = allowed.get(rule.get("column"))
         operator, value = rule.get("operator"), rule.get("value")
         if not field or value is None:
@@ -218,8 +226,20 @@ def sales_query(metadata, today):
     period = (f"((DataConfirmacaoVenda2__c >= {START} AND DataConfirmacaoVenda2__c <= {last}) OR "
               f"(DataConfirmacaoVenda2__c = null AND DataVenda__c >= {START} AND DataVenda__c <= {last}))")
     return ("SELECT Id, IDOportunidade__c, DataConfirmacaoVenda2__c, DataVenda__c, "
-            "Valor_Real_de_Venda__c FROM Opportunity WHERE " + report_where(metadata) +
+            "Valor_Real_de_Venda__c, Empreendimento__r.UnidadeDeNegocio__c, "
+            "Cotacao__r.Empreendimento__r.UnidadeDeNegocio__c FROM Opportunity WHERE " + report_where(metadata) +
             " AND " + period + " ORDER BY Id ASC")
+
+
+def enterprise_unit(row):
+    """Enterprise master data takes precedence over Opportunity's copied unit."""
+    enterprise = row.get("Empreendimento__r")
+    if enterprise is not None:
+        return enterprise.get("UnidadeDeNegocio__c")
+    enterprise = (row.get("Cotacao__r") or {}).get("Empreendimento__r")
+    if enterprise is not None:
+        return enterprise.get("UnidadeDeNegocio__c")
+    return None
 
 
 @st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False, max_entries=4)
@@ -229,7 +249,10 @@ def fetch_sales(user, password, token, today_iso, refresh_cycle=None):
     today = date.fromisoformat(today_iso)
     query = sales_query(metadata, today)
     records = {}
-    for row in sf.query(query) if query else []:
+    rows = sf.query(query) if query else []
+    for row in rows:
+        if enterprise_unit(row) != BUSINESS_UNIT:
+            continue
         raw_date = row.get("DataConfirmacaoVenda2__c") or row.get("DataVenda__c")
         try:
             confirmed = date.fromisoformat(raw_date)
