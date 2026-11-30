@@ -312,8 +312,9 @@ def main():
     .block-container{padding:0!important;margin:0!important;max-width:none!important;width:100%!important}
     [data-testid="stVerticalBlock"]{gap:0!important}
     [data-testid="stElementContainer"]:has(style){display:none}
-    .campaign-host{height:100dvh;width:100vw;background:#1d2645}
-    .campaign{--motion-cycle:12s;position:relative;width:100vw;height:100dvh;
+    .stApp{--stage-w:min(100vw,177.777778dvh);--stage-h:min(56.25vw,100dvh)}
+    .campaign-host{height:100dvh;width:100vw;display:grid;place-items:center;background:#000}
+    .campaign{--motion-cycle:12s;position:relative;width:var(--stage-w);aspect-ratio:16/9;
       container-type:inline-size;overflow:hidden;background:#1d2645;color:#f4f6fa;
       font-family:'Open Sans',Arial,sans-serif;font-weight:800}
     .campaign *{box-sizing:border-box}
@@ -322,20 +323,17 @@ def main():
     .campaign-cash{position:absolute;right:-4.167%;top:-5.556%;width:42.708%;height:42.685%;object-fit:contain;pointer-events:none}
     .campaign-tag{position:absolute;right:8.854%;top:3.704%;width:13.021%;height:29.537%;object-fit:contain;transform:rotate(10deg);pointer-events:none}
     .campaign-logo{position:absolute;left:6.25%;top:8.333%;width:36.458%;height:15%;object-fit:contain;object-position:left}
-    .campaign-direcional{position:absolute;right:6.25%;bottom:6%;width:17.708%;height:4.26%;object-fit:contain}
-    .campaign-content{position:absolute;left:6.25%;top:36%;width:87.5%;height:45%;display:grid;grid-template-rows:1.6fr 1fr;gap:2.083cqw}
+    .campaign-direcional{position:absolute;right:6.25%;bottom:5.926%;width:17.708%;height:4.26%;object-fit:contain}
+    .campaign-content{position:absolute;left:6.25%;top:37.037%;width:87.5%;height:42.037%;display:grid;grid-template-rows:1.6fr 1fr;gap:2.083cqw}
     .campaign-top{display:grid;grid-template-columns:1.6fr 1fr;gap:1.667cqw;min-height:0}
     .realized-card,.goal-card,.campaign-progress{border-radius:1.458cqw;min-height:0}
     .realized-card{padding:1.1cqw 2cqw;background:#f4f6fa;color:#1d2645;display:flex;flex-direction:column;justify-content:center;gap:.4cqw;box-shadow:0 1.25cqw 3.125cqw #0005}
     .realized-label{color:#b61f24;font-size:2.083cqw!important;letter-spacing:.25cqw}
-    .realized-value{font-size:4cqw!important;white-space:nowrap;
-      animation:realized-shadow var(--motion-cycle) ease-in-out infinite}
+    .realized-value{font-size:4cqw!important;white-space:nowrap}
     .goal-card{padding:1.1cqw 1.5cqw;background:rgba(13,19,44,.72);border:1px solid #f4f6fa40;
       display:flex;flex-direction:column;justify-content:center;gap:.4cqw;color:#c9d3ec}
     .campaign-goal-label{font-size:1.8cqw!important;letter-spacing:.25cqw}
     .campaign-goal-value{font-size:2.9cqw!important;white-space:nowrap}
-    @keyframes realized-shadow{0%,65%,100%{text-shadow:0 1px 2px #0001;transform:translateY(0)}
-      82.5%{text-shadow:0 4px 10px #0005;transform:translateY(-.12cqw)}}
     .campaign-progress{padding:.85cqw 1.6cqw;background:rgba(13,19,44,.72);display:flex;flex-direction:column;justify-content:center;gap:.6cqw}
     .campaign-progress-top{display:flex;justify-content:space-between;align-items:center;gap:1cqw}
     .campaign-progress-title{font-size:1.65cqw!important;letter-spacing:.15cqw}
@@ -345,12 +343,14 @@ def main():
     .campaign-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,#ffffff38 50%,transparent 75%);
       transform:translateX(-100%);animation:bar-shimmer var(--motion-cycle) ease-in-out infinite}
     @keyframes bar-shimmer{0%,65%{transform:translateX(-100%)}82.5%{transform:translateX(0)}100%{transform:translateX(100%)}}
-    @media(prefers-reduced-motion:reduce){.realized-value,.campaign-fill::after{animation:none}}
-    [data-testid="stButton"]{position:fixed;left:6.25vw;bottom:6dvh;width:67.709vw;height:4.26dvh;
+    @media(prefers-reduced-motion:reduce){.campaign-fill::after{animation:none}}
+    [data-testid="stButton"]{position:fixed;
+      left:calc((100vw - var(--stage-w))/2 + var(--stage-w)*.0625);
+      bottom:calc((100dvh - var(--stage-h))/2 + var(--stage-h)*.05926);width:32px;height:32px;
       z-index:5;display:flex;align-items:center;justify-content:center}
     .stButton button{min-height:0!important;height:100%!important;width:100%!important;
-      padding:2px 12px!important;margin:0!important;border:0!important;border-radius:6px!important;
-      background:rgba(13,19,44,.72)!important;color:#f4f6fa!important;font:700 1.05vw Arial,sans-serif!important}
+      padding:0!important;margin:0!important;border:0!important;border-radius:50%!important;
+      background:rgba(13,19,44,.5)!important;color:#f4f6fa!important;font:700 22px Arial,sans-serif!important}
     </style>
 """, unsafe_allow_html=True)
     art = {}
@@ -401,7 +401,7 @@ def main():
         f'<img class="campaign-direcional" src="{art["logo-direcional.png"]}" alt="Direcional">'
         f'</div></div>', unsafe_allow_html=True,
     )
-    st.button("Atualizar Salesforce", type="primary", use_container_width=True,
+    st.button("↻", type="primary", help="Atualizar dados do Salesforce", key="refresh_salesforce",
               on_click=fetch_sales.clear)
 
 
