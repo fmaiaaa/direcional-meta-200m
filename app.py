@@ -312,9 +312,9 @@ def main():
     .block-container{padding:0!important;margin:0!important;max-width:none!important;width:100%!important}
     [data-testid="stVerticalBlock"]{gap:0!important}
     [data-testid="stElementContainer"]:has(style){display:none}
-    .campaign-host{height:calc(100dvh - 38px);width:100%;display:grid;place-items:center;background:#000}
-    .campaign{--motion-cycle:12s;position:relative;width:min(100vw,calc((100dvh - 38px)*16/9));
-      aspect-ratio:16/9;container-type:inline-size;overflow:hidden;background:#1d2645;color:#f4f6fa;
+    .campaign-host{height:100dvh;width:100vw;background:#1d2645}
+    .campaign{--motion-cycle:12s;position:relative;width:100vw;height:100dvh;
+      container-type:inline-size;overflow:hidden;background:#1d2645;color:#f4f6fa;
       font-family:'Open Sans',Arial,sans-serif;font-weight:800}
     .campaign *{box-sizing:border-box}
     .campaign p{margin:0;line-height:1.1;font-weight:inherit}
@@ -322,47 +322,35 @@ def main():
     .campaign-cash{position:absolute;right:-4.167%;top:-5.556%;width:42.708%;height:42.685%;object-fit:contain;pointer-events:none}
     .campaign-tag{position:absolute;right:8.854%;top:3.704%;width:13.021%;height:29.537%;object-fit:contain;transform:rotate(10deg);pointer-events:none}
     .campaign-logo{position:absolute;left:6.25%;top:8.333%;width:36.458%;height:15%;object-fit:contain;object-position:left}
-    .campaign-direcional{position:absolute;right:6.25%;bottom:4%;width:17.708%;height:4.26%;object-fit:contain}
-    .campaign-content{position:absolute;left:6.25%;top:34%;width:87.5%;height:51%;display:grid;grid-template-columns:29.762% 1fr;gap:2.083cqw}
-    .days-card{background:#b61f24;border-radius:1.458cqw;padding:2cqw;display:flex;
-      flex-direction:column;align-items:center;justify-content:center;box-shadow:0 1.25cqw 3.125cqw #0005}
-    .days-label{font-size:2.292cqw!important;letter-spacing:.4167cqw}
-    .days-number{font-size:13.54cqw!important;line-height:.95!important;letter-spacing:-.3125cqw}
-    .days-unit{font-size:3.333cqw!important;letter-spacing:.4167cqw}
-    .campaign-column{display:grid;grid-template-rows:1.2fr 1fr .8fr 1fr;gap:1cqw;min-height:0}
-    .campaign-top{display:grid;grid-template-columns:1.7fr 1fr;gap:1.667cqw;min-height:0}
-    .realized-card,.goal-card,.remaining-card,.campaign-progress,.campaign-stats{border-radius:1.458cqw;min-height:0}
+    .campaign-direcional{position:absolute;right:6.25%;bottom:6%;width:17.708%;height:4.26%;object-fit:contain}
+    .campaign-content{position:absolute;left:6.25%;top:36%;width:87.5%;height:45%;display:grid;grid-template-rows:1.6fr 1fr;gap:2.083cqw}
+    .campaign-top{display:grid;grid-template-columns:1.6fr 1fr;gap:1.667cqw;min-height:0}
+    .realized-card,.goal-card,.campaign-progress{border-radius:1.458cqw;min-height:0}
     .realized-card{padding:1.1cqw 2cqw;background:#f4f6fa;color:#1d2645;display:flex;flex-direction:column;justify-content:center;gap:.4cqw;box-shadow:0 1.25cqw 3.125cqw #0005}
-    .realized-label{color:#b61f24;font-size:1.65cqw!important;letter-spacing:.25cqw}
-    .realized-value{font-size:2.6cqw!important;white-space:nowrap}
+    .realized-label{color:#b61f24;font-size:2.083cqw!important;letter-spacing:.25cqw}
+    .realized-value{font-size:4cqw!important;white-space:nowrap;
+      animation:realized-shadow var(--motion-cycle) ease-in-out infinite}
     .goal-card{padding:1.1cqw 1.5cqw;background:rgba(13,19,44,.72);border:1px solid #f4f6fa40;
       display:flex;flex-direction:column;justify-content:center;gap:.4cqw;color:#c9d3ec}
-    .campaign-goal-label{font-size:1.45cqw!important;letter-spacing:.25cqw}
-    .campaign-goal-value{font-size:1.95cqw!important;white-space:nowrap}
-    .remaining-card{text-align:center;display:flex;flex-direction:column;justify-content:center;gap:.35cqw;
-      background:rgba(13,19,44,.72);padding:.55cqw}
-    .campaign-remaining-label{font-size:1.25cqw!important;letter-spacing:.25cqw}
-    .campaign-remaining-value{font-size:3.15cqw!important;white-space:nowrap}
-    .campaign-remaining-label,.campaign-remaining-value{animation:meta-shadow var(--motion-cycle) ease-in-out infinite}
-    @keyframes meta-shadow{0%,65%,100%{text-shadow:0 2px 4px #0006}82.5%{text-shadow:0 5px 14px #000f}}
-    .campaign-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6cqw;
-      background:rgba(13,19,44,.72);padding:.8cqw;align-items:center;text-align:center}
-    .campaign-stat-label{font-size:1.08cqw!important;margin-bottom:.35cqw!important}
-    .campaign-stat-value{font-size:1.19cqw!important;white-space:nowrap}
+    .campaign-goal-label{font-size:1.8cqw!important;letter-spacing:.25cqw}
+    .campaign-goal-value{font-size:2.9cqw!important;white-space:nowrap}
+    @keyframes realized-shadow{0%,65%,100%{text-shadow:0 1px 2px #0001;transform:translateY(0)}
+      82.5%{text-shadow:0 4px 10px #0005;transform:translateY(-.12cqw)}}
     .campaign-progress{padding:.85cqw 1.6cqw;background:rgba(13,19,44,.72);display:flex;flex-direction:column;justify-content:center;gap:.6cqw}
     .campaign-progress-top{display:flex;justify-content:space-between;align-items:center;gap:1cqw}
-    .campaign-progress-title{font-size:1.28cqw!important;letter-spacing:.15cqw}
-    .campaign-percent{font-size:1.25cqw!important;color:#c9d3ec;white-space:nowrap}
-    .campaign-track{height:1.8cqw;min-height:0;background:#2b3352;border-radius:2cqw;overflow:hidden}
+    .campaign-progress-title{font-size:1.65cqw!important;letter-spacing:.15cqw}
+    .campaign-percent{font-size:1.56cqw!important;color:#c9d3ec;white-space:nowrap}
+    .campaign-track{height:2.9cqw;min-height:0;background:#2b3352;border-radius:2cqw;overflow:hidden}
     .campaign-fill{position:relative;height:100%;border-radius:2cqw;background:#b61f24;overflow:hidden;transition:width .8s ease}
     .campaign-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,#ffffff38 50%,transparent 75%);
       transform:translateX(-100%);animation:bar-shimmer var(--motion-cycle) ease-in-out infinite}
     @keyframes bar-shimmer{0%,65%{transform:translateX(-100%)}82.5%{transform:translateX(0)}100%{transform:translateX(100%)}}
-    @media(prefers-reduced-motion:reduce){.campaign-remaining-label,.campaign-remaining-value,.campaign-fill::after{animation:none}}
-    [data-testid="stButton"]{height:38px;background:#000;display:flex;align-items:center;justify-content:center}
-    .stButton button{min-height:28px!important;height:28px!important;width:min(87.5vw,calc((100dvh - 38px)*1.5556))!important;
+    @media(prefers-reduced-motion:reduce){.realized-value,.campaign-fill::after{animation:none}}
+    [data-testid="stButton"]{position:fixed;left:6.25vw;bottom:6dvh;width:67.709vw;height:4.26dvh;
+      z-index:5;display:flex;align-items:center;justify-content:center}
+    .stButton button{min-height:0!important;height:100%!important;width:100%!important;
       padding:2px 12px!important;margin:0!important;border:0!important;border-radius:6px!important;
-      background:#1d2645!important;color:#f4f6fa!important;font:700 13px Arial,sans-serif!important}
+      background:rgba(13,19,44,.72)!important;color:#f4f6fa!important;font:700 1.05vw Arial,sans-serif!important}
     </style>
 """, unsafe_allow_html=True)
     art = {}
@@ -389,15 +377,9 @@ def main():
     except Exception:
         st.error("Não foi possível validar o retorno do Salesforce. Tente atualizar novamente.")
         st.stop()
-    daily_label = money(daily) if daily is not None else "Prazo encerrado"
     progress = float(realized / GOAL)
     percent = f"{progress:.2%}".replace(".", ",")
     width = min(100.0, max(0.0, progress * 100))
-    forecast = projection_summary(records, today)
-    forecast_help = (f'Médias até {forecast["cutoff"]:%d/%m/%Y}, incluindo dias sem vendas. '
-                     'Projeção sem tendência mensal. '
-                     'Dias comuns e fechamentos de mês estimados separadamente. '
-                     'Realizado de hoje somado uma única vez; projeção futura começa amanhã.')
     st.markdown(
         f'<div class="campaign-host"><div class="campaign">'
         f'<img class="campaign-bg" src="{art["fundo-estadio.jpg"]}" alt="">'
@@ -405,26 +387,17 @@ def main():
         f'<img class="campaign-tag" src="{art["etiqueta-desconto.png"]}" alt="">'
         f'<img class="campaign-logo" src="{art["logo-maratona-de-ofertas.png"]}" alt="Maratona de Ofertas">'
         f'<div class="campaign-content">'
-        f'<div class="days-card"><p class="days-label">FALTAM</p>'
-        f'<p class="days-number">{days}</p><p class="days-unit">{"DIA" if days == 1 else "DIAS"}</p></div>'
-        f'<div class="campaign-column"><div class="campaign-top">'
+        f'<div class="campaign-top">'
         f'<div class="realized-card"><p class="realized-label">REALIZADO</p>'
         f'<p class="realized-value">{money(realized)}</p></div>'
         f'<div class="goal-card"><p class="campaign-goal-label">META</p>'
         f'<p class="campaign-goal-value">{money(GOAL)}</p></div></div>'
-        f'<div class="remaining-card"><p class="campaign-remaining-label">META A ATINGIR</p>'
-        f'<p class="campaign-remaining-value">{money(remaining)}</p></div>'
-        f'<div class="campaign-stats"><div title="{forecast_help}">'
-        f'<p class="campaign-stat-label">Projeção</p><p class="campaign-stat-value">{money(forecast["projection"])}</p></div>'
-        f'<div><p class="campaign-stat-label">Meta Diária</p><p class="campaign-stat-value">{daily_label}</p></div>'
-        f'<div title="Todos os dias corridos de 01/09 até ontem, inclusive fechamentos e dias sem vendas">'
-        f'<p class="campaign-stat-label">Média Diária</p><p class="campaign-stat-value">{money(forecast["average"])}</p></div></div>'
         f'<div class="campaign-progress"><div class="campaign-progress-top">'
         f'<p class="campaign-progress-title">RUMO À LINHA DE CHEGADA</p>'
         f'<p class="campaign-percent">{percent} da meta</p></div>'
         f'<div class="campaign-track" role="progressbar" aria-label="Percentual da meta atingido" '
         f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{width:.2f}">'
-        f'<div class="campaign-fill" style="width:{width:.4f}%"></div></div></div></div></div>'
+        f'<div class="campaign-fill" style="width:{width:.4f}%"></div></div></div></div>'
         f'<img class="campaign-direcional" src="{art["logo-direcional.png"]}" alt="Direcional">'
         f'</div></div>', unsafe_allow_html=True,
     )
