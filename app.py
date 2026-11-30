@@ -35,6 +35,7 @@ DATE_FIELD = "Opportunity.DataConfirmacaoVenda2__c"
 VALUE_FIELD = "Opportunity.Valor_Real_de_Venda__c"
 ID_FIELD = "Opportunity.IDOportunidade__c"
 SAO_PAULO = timezone(timedelta(hours=-3))
+REFRESH_SECONDS = 15 * 60
 
 
 class DataError(Exception):
@@ -221,8 +222,8 @@ def sales_query(metadata, today):
             " AND " + period + " ORDER BY Id ASC")
 
 
-@st.cache_data(ttl=900, show_spinner=False, max_entries=4)
-def fetch_sales(user, password, token, today_iso):
+@st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False, max_entries=4)
+def fetch_sales(user, password, token, today_iso, refresh_cycle=None):
     sf = Salesforce(user, password, token)
     metadata = sf.read(f"analytics/reports/{REPORT}/describe")["reportMetadata"]
     today = date.fromisoformat(today_iso)
@@ -358,6 +359,11 @@ def main():
         mime = "image/jpeg" if name.endswith(".jpg") else "image/png"
         content = base64.b64encode((assets / "maratona" / name).read_bytes()).decode()
         art[name] = f"data:{mime};base64,{content}"
+    render_campaign(art)
+
+
+@st.fragment(run_every=REFRESH_SECONDS)
+def render_campaign(art):
     try:
         credentials = st.secrets["salesforce"]
         user, password, token = (str(credentials.get(key, "")) for key in ("USER", "PASSWORD", "TOKEN"))
@@ -369,7 +375,10 @@ def main():
     today = datetime.now(SAO_PAULO).date()
     try:
         with st.spinner("Consultando vendas confirmadas…"):
-            records, updated = fetch_sales(user, password, token, today.isoformat())
+            # A new cache key each 15-minute window guarantees a fresh query on
+            # the automatic rerun, even if the previous fetch took a few seconds.
+            records, updated = fetch_sales(user, password, token, today.isoformat(),
+                                          refresh_cycle=int(time.time() // REFRESH_SECONDS))
             realized, remaining, days, daily = totals(records, today)
     except DataError as exc:
         st.error(str(exc))
