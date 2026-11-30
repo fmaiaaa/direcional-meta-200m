@@ -308,14 +308,14 @@ def main():
     st.set_page_config(page_title="Campanhas Direcional RJ", page_icon=str(assets / "simbolo_direcional.png"), layout="wide")
     st.markdown("""    <style>
     html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
-      height:100%;margin:0;overflow:hidden!important;background:#000;border:0;outline:0}
+      height:100%;margin:0;overflow:hidden!important;background:#1d2645;border:0;outline:0}
     [data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stDecoration"]{display:none!important}
     .block-container{padding:0!important;margin:0!important;max-width:none!important;width:100%!important}
     [data-testid="stVerticalBlock"]{gap:0!important}
     [data-testid="stElementContainer"]:has(style){display:none}
     .stApp{--stage-w:min(100vw,177.777778dvh);--stage-h:min(56.25vw,100dvh)}
-    .campaign-host{height:100dvh;width:100vw;display:grid;place-items:center;background:#000}
-    .campaign{--motion-cycle:12s;position:relative;width:var(--stage-w);aspect-ratio:16/9;
+    .campaign-host{height:100dvh;width:100vw;display:grid;place-items:center;background:#1d2645}
+    .campaign{--motion-cycle:4s;position:relative;width:var(--stage-w);aspect-ratio:16/9;
       container-type:inline-size;overflow:hidden;background:#1d2645;color:#f4f6fa;
       font-family:'Open Sans',Arial,sans-serif;font-weight:800}
     .campaign *{box-sizing:border-box}
@@ -342,8 +342,8 @@ def main():
     .campaign-track{height:2.9cqw;min-height:0;background:#2b3352;border-radius:2cqw;overflow:hidden}
     .campaign-fill{position:relative;height:100%;border-radius:2cqw;background:#b61f24;overflow:hidden;transition:width .8s ease}
     .campaign-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,#ffffff38 50%,transparent 75%);
-      transform:translateX(-100%);animation:bar-shimmer var(--motion-cycle) ease-in-out infinite}
-    @keyframes bar-shimmer{0%,65%{transform:translateX(-100%)}82.5%{transform:translateX(0)}100%{transform:translateX(100%)}}
+      transform:translateX(-100%);animation:bar-shimmer var(--motion-cycle) linear infinite}
+    @keyframes bar-shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
     @media(prefers-reduced-motion:reduce){.campaign-fill::after{animation:none}}
     [data-testid="stButton"]{position:fixed;
       left:calc((100vw - var(--stage-w))/2 + var(--stage-w)*.0625);
