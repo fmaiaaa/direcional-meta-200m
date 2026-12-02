@@ -32,6 +32,7 @@ REPORT = "00OU600000MquCjMAJ"
 VERSION = "59.0"
 START = date(2026, 9, 1)
 DEADLINE = date(2027, 1, 1)
+COUNTDOWN_END = date(2027, 1, 6)
 GOAL = Decimal("200000000")
 DATE_FIELD = "Opportunity.DataConfirmacaoVenda2__c"
 VALUE_FIELD = "Opportunity.Valor_Real_de_Venda__c"
@@ -276,7 +277,7 @@ def totals(records, today):
                     if START <= date.fromisoformat(confirmed) < DEADLINE
                     and date.fromisoformat(confirmed) <= today), Decimal("0"))
     remaining = max(Decimal("0"), GOAL - realized)
-    days = max(0, (DEADLINE - max(today, START)).days)
+    days = max(0, (COUNTDOWN_END - max(today, START)).days + 1)
     daily = remaining / days if days else (Decimal("0") if not remaining else None)
     return realized, remaining, days, daily
 
