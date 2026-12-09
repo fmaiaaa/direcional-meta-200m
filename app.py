@@ -1,275 +1,207 @@
 """Run: streamlit run app.py
 
-Configure Streamlit secrets (never commit the populated file):
-[salesforce]
-USER = ""
-PASSWORD = ""
-TOKEN = ""
-
-Only Streamlit and Python's standard library are required. The official report's
-business filters and date scope are translated to paginated SOQL, avoiding the
-report execution quota. Business-unit scope uses the enterprise, overriding the
-report's Opportunity unit filter; Opportunity's unit is a third fallback when
-neither enterprise source has a unit. Period date = confirmation 2.0, falling back to sale date
-when confirmation is empty, matching the source sheet's Data Corrigida formula.
+Configure the service-account fields in Streamlit secrets under
+[connections.gsheets]. Never commit populated credentials.
+Source: Controle de Vendas RJ - Periodo Macedo. Realized value is the sum of
+Valor Real de Venda for unique opportunity IDs in September-December 2026.
+Effective date: Data Confirmação Venda 2.0, or Data da venda when empty.
 """
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 import json
 import base64
 from pathlib import Path
-import socket
 import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse, quote
-from urllib.request import Request, urlopen
-from xml.etree import ElementTree
-from xml.sax.saxutils import escape
+from urllib.parse import quote
 
 import streamlit as st
+import requests
+from google.oauth2 import service_account
+from google.auth.exceptions import GoogleAuthError
+from google.auth.transport.requests import AuthorizedSession
 
-REPORT = "00OU600000MquCjMAJ"
-VERSION = "59.0"
+SPREADSHEET_ID = "1m1UIps7CV3W39XMAtZnj1nG7HZE8DztOo0bpWoJQY7g"
+SHEET_ID = 1554089455
+SHEET_NAME = "Controle de Vendas RJ - Periodo Macedo"
 START = date(2026, 9, 1)
 DEADLINE = date(2027, 1, 1)
 COUNTDOWN_END = date(2027, 1, 6)
 GOAL = Decimal("200000000")
-DATE_FIELD = "Opportunity.DataConfirmacaoVenda2__c"
-VALUE_FIELD = "Opportunity.Valor_Real_de_Venda__c"
-ID_FIELD = "Opportunity.IDOportunidade__c"
 SAO_PAULO = timezone(timedelta(hours=-3))
 REFRESH_SECONDS = 15 * 60
-BUSINESS_UNIT = "Direcional"
 
 
 class DataError(Exception):
-    """Safe, user-facing errors; never include tokens or raw API responses."""
+    """Safe user-facing messages; never expose credentials or raw API bodies."""
 
 
-class ApiError(DataError):
-    def __init__(self, status, code="", quota=False):
-        self.status, self.code, self.quota = status, code, quota
-        if quota:
-            message = "O Salesforce atingiu o limite de consultas. Aguarde a renovação da cota e atualize."
-        elif code == "INVALID_SESSION_ID" or status == 401:
-            message = "A sessão do Salesforce expirou. Tente atualizar novamente."
-        elif status == 403:
-            message = "O usuário Salesforce não tem permissão para esta consulta ou campo. Confira o perfil de acesso à API."
+def blank(value):
+    return value is None or (isinstance(value, str) and value.strip() in ('', '-', '—'))
+
+
+def sheet_date(value):
+    if blank(value):
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            return (datetime(1899, 12, 30) + timedelta(days=float(value))).date()
+        except (ValueError, OverflowError):
+            raise DataError('A planilha contém uma data numérica inválida.') from None
+    text = str(value).strip()
+    for pattern in ('%d/%m/%Y', '%Y-%m-%d', '%d/%m/%Y %H:%M:%S', '%d/%m/%Y %H:%M'):
+        try:
+            return datetime.strptime(text, pattern).date()
+        except ValueError:
+            pass
+    try:
+        return datetime.fromisoformat(text.replace('Z', '+00:00')).date()
+    except ValueError:
+        raise DataError('A planilha contém uma data inválida nas colunas de venda.') from None
+
+
+def sheet_money(value):
+    if blank(value) or isinstance(value, bool):
+        raise DataError('Há vendas no período sem Valor Real de Venda válido.')
+    if isinstance(value, str):
+        value = value.replace('R$', '').replace('\u00a0', '').replace(' ', '').strip()
+        if ',' in value:
+            value = value.replace('.', '').replace(',', '.')
+    try:
+        result = Decimal(str(value))
+        if not result.is_finite():
+            raise InvalidOperation()
+        return result
+    except InvalidOperation:
+        raise DataError('Há vendas no período sem Valor Real de Venda válido.') from None
+
+
+def column_index(headers, name):
+    matches = [i for i, value in enumerate(headers) if str(value).strip().casefold() == name.casefold()]
+    if len(matches) != 1:
+        raise DataError(f'Coluna ausente ou ambígua na planilha: {name}.')
+    return matches[0]
+
+
+def identity_index(headers):
+    # Both headers exist in this source: the first is the immutable Salesforce
+    # record ID; the second contains OP-... . Prefer the immutable record ID.
+    for name in ('ID da oportunidade', 'ID da Oportunidade', 'Id', 'ID'):
+        exact = [i for i, value in enumerate(headers) if str(value).strip() == name]
+        if len(exact) == 1:
+            return exact[0]
+    raise DataError('A planilha precisa de uma coluna de ID para não duplicar vendas.')
+
+
+def parse_sheet_values(values, today):
+    if not values:
+        raise DataError('A aba de vendas está vazia.')
+    headers = values[0]
+    indexes = [identity_index(headers), column_index(headers, 'Valor Real de Venda'),
+               column_index(headers, 'Data da venda'), column_index(headers, 'Data Confirmação Venda 2.0')]
+    records, raw_sum, duplicates, period_rows, fallback_rows = {}, Decimal('0'), 0, 0, 0
+    for row in values[1:]:
+        identity, raw_value, sale_date, confirmation_date = [row[i] if i < len(row) else None for i in indexes]
+        if all(blank(v) for v in (identity, raw_value, sale_date, confirmation_date)):
+            continue
+        if blank(identity):
+            raise DataError('Há uma linha de venda sem ID na planilha. Corrija antes de somar.')
+        # A nonblank invalid confirmation is an error, never a silent fallback.
+        effective = sheet_date(sale_date if blank(confirmation_date) else confirmation_date)
+        if effective is None or not START <= effective < DEADLINE or effective > today:
+            continue
+        value = sheet_money(raw_value)
+        raw_sum += value
+        period_rows += 1
+        fallback_rows += int(blank(confirmation_date))
+        identity = str(identity).strip()
+        record = (effective.isoformat(), value)
+        if identity in records:
+            if records[identity] != record:
+                raise DataError('O mesmo ID aparece com datas ou valores divergentes na planilha. Revise as duplicatas.')
+            duplicates += 1
         else:
-            message = "O Salesforce não concluiu a consulta. Tente novamente."
-        super().__init__(message)
+            records[identity] = record
+    result = [(day, str(value)) for day, value in records.values()]
+    stats = {'period_rows': period_rows, 'unique_sales': len(result), 'duplicates': duplicates,
+             'fallback_rows': fallback_rows, 'raw_sum': str(raw_sum),
+             'unique_sum': str(sum((value for _, value in records.values()), Decimal('0')))}
+    return result, stats
 
 
-def transport(url, headers, payload=None, xml=False):
-    body = payload if xml else (json.dumps(payload).encode() if payload is not None else None)
+def sheet_column(index):
+    result = ''
+    index += 1
+    while index:
+        index, digit = divmod(index - 1, 26)
+        result = chr(65 + digit) + result
+    return result
+
+
+def google_get(session, endpoint, params=None):
     for attempt in range(3):
         try:
-            request = Request(url, data=body, headers=headers)
-            with urlopen(request, timeout=60) as response:
-                raw = response.read()
-            return raw if xml else json.loads(raw)
-        except HTTPError as exc:
-            raw = exc.read().decode("utf-8", errors="replace")
-            try:
-                details = json.loads(raw)
-                code = details[0].get("errorCode", "") if isinstance(details, list) and details else ""
-            except (ValueError, AttributeError):
-                code = ""
-            quota = code in {"REQUEST_LIMIT_EXCEEDED", "REPORT_LIMIT_EXCEEDED"} or (
-                "500" in raw and "60" in raw
-            )
-            if exc.code in (429, 502, 503, 504) and attempt < 2:
+            response = session.get(endpoint, params=params, timeout=(15, 90))
+            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
                 time.sleep(2 ** attempt)
                 continue
-            raise ApiError(exc.code, code, quota) from None
-        except (URLError, socket.timeout, TimeoutError):
+            if response.status_code in (401, 403):
+                raise DataError('O Google recusou o acesso. Confira as secrets e compartilhe a planilha com a conta de serviço.')
+            if response.status_code == 404:
+                raise DataError('A planilha não foi encontrada ou não está compartilhada com a conta de serviço.')
+            if response.status_code != 200:
+                raise DataError('O Google Sheets não concluiu a consulta. Tente atualizar novamente.')
+            return response.json()
+        except (requests.exceptions.RequestException, GoogleAuthError):
             if attempt < 2:
                 time.sleep(2 ** attempt)
                 continue
-            raise DataError("Sem conexão com o Salesforce. Confira a rede e tente novamente.") from None
-        except (ValueError, ElementTree.ParseError):
-            raise DataError("O Salesforce retornou uma resposta inválida.") from None
-
-
-class Salesforce:
-    def __init__(self, user, password, token):
-        self._credentials = (user, password, token)
-        envelope = (
-            '<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" '
-            'xmlns:urn="urn:partner.soap.sforce.com"><env:Body><urn:login>'
-            f'<urn:username>{escape(user)}</urn:username>'
-            f'<urn:password>{escape(password + token)}</urn:password>'
-            '</urn:login></env:Body></env:Envelope>'
-        )
-        try:
-            raw = transport(
-                f"https://direcional.my.salesforce.com/services/Soap/u/{VERSION}",
-                {"Content-Type": "text/xml; charset=UTF-8", "SOAPAction": "login"},
-                envelope.encode(), xml=True,
-            )
-            root = ElementTree.fromstring(raw)
-            session = root.find(".//{urn:partner.soap.sforce.com}sessionId")
-            server = root.find(".//{urn:partner.soap.sforce.com}serverUrl")
-            if session is None or server is None or not session.text or not server.text:
-                raise ValueError()
-            parsed = urlparse(server.text)
-            if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".salesforce.com"):
-                raise ValueError()
-            self.base = f"https://{parsed.netloc}/services/data/v{VERSION}/"
-            self.headers = {"Authorization": "Bearer " + session.text, "Content-Type": "application/json"}
-        except (DataError, ValueError, ElementTree.ParseError):
-            raise DataError("Não foi possível autenticar no Salesforce. Confira USER, PASSWORD e TOKEN nos secrets.") from None
-
-    def read(self, path, payload=None):
-        try:
-            return transport(self.base + path, self.headers, payload)
-        except ApiError as exc:
-            if exc.code != "INVALID_SESSION_ID":
-                raise
-            self.__init__(*self._credentials)
-            return transport(self.base + path, self.headers, payload)
-
-    def query(self, soql):
-        page = self.read("query?q=" + quote(soql, safe=""))
-        records = []
-        expected = page.get("totalSize")
-        seen_pages = set()
-        while True:
-            records.extend(page.get("records", []))
-            if page.get("done") is True:
-                break
-            next_url = page.get("nextRecordsUrl", "")
-            prefix = f"/services/data/v{VERSION}/query/"
-            if not next_url.startswith(prefix) or next_url in seen_pages:
-                raise DataError("O Salesforce retornou uma paginação inválida.")
-            seen_pages.add(next_url)
-            page = self.read(next_url.split(f"/services/data/v{VERSION}/", 1)[1])
-        if expected != len(records):
-            raise DataError("A consulta retornou dados incompletos. O total não será exibido parcialmente.")
-        return records
-
-
-def amount(cell):
-    value = cell.get("value")
-    if isinstance(value, dict):
-        currency = value.get("currency")
-        if currency != "BRL" and not (currency is None and cell.get("label", "").startswith("R$")):
-            raise DataError("Foi encontrada uma venda em moeda diferente de BRL.")
-        value = value.get("amount")
-    try:
-        number = Decimal(str(value))
-        if not number.is_finite():
-            raise InvalidOperation()
-        return number
-    except InvalidOperation:
-        raise DataError("Há vendas sem Valor Real de Venda válido. Corrija o cadastro antes de somar.") from None
-
-
-def sql_value(value):
-    return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
-
-
-def report_where(metadata):
-    """Fail closed on report features without a verified SOQL equivalent."""
-    blocks = metadata.get("blocks")
-    if blocks:
-        if len(blocks) != 1:
-            raise DataError("O relatório mudou para vários blocos. Revise os filtros antes de somar.")
-        definition = blocks[0]
-    else:
-        definition = metadata
-    if (definition.get("scope") != "organization" or metadata.get("crossFilters") or
-            definition.get("reportBooleanFilter") or definition.get("standardFilters")):
-        raise DataError("O relatório passou a usar filtros adicionais. Revise a equivalência SOQL.")
-    allowed = {"Opportunity.StageName": "StageName", "Opportunity.Regional__c": "Regional__c",
-               "Opportunity.Name": "Name", "Contract.Status": "Contract.Status",
-               "Opportunity.Unidade_De_Neg_cio__c": "Unidade_De_Neg_cio__c"}
-    clauses = []
-    for rule in definition.get("reportFilters", []):
-        if rule.get("column") == "Opportunity.Unidade_De_Neg_cio__c":
-            if rule.get("operator") != "equals" or rule.get("value") != BUSINESS_UNIT:
-                raise DataError("A unidade de negócio do relatório mudou. Revise a seleção por empreendimento.")
-            # Authorized override: use the enterprise's unit, never the field
-            # copied onto Opportunity. Eligibility is resolved after extraction.
-            continue
-        field = allowed.get(rule.get("column"))
-        operator, value = rule.get("operator"), rule.get("value")
-        if not field or value is None:
-            raise DataError("O relatório contém um filtro novo. Revise a equivalência SOQL.")
-        values = [part.strip() for part in value.split(",")]
-        if operator == "equals":
-            clauses.append(f"{field} IN ({','.join(sql_value(v) for v in values)})")
-        elif operator == "notEqual":
-            # The report uses an outer join: absent contracts remain eligible.
-            condition = f"{field} NOT IN ({','.join(sql_value(v) for v in values)})"
-            clauses.append(f"({field} = null OR {condition})")
-        elif operator == "notContain" and field == "Name":
-            escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-            clauses.append(f"(NOT {field} LIKE {sql_value('%' + escaped + '%')})")
-        else:
-            raise DataError("O relatório contém um operador novo. Revise a equivalência SOQL.")
-    dates = definition.get("standardDateFilter", {})
-    if dates.get("column") != "Opportunity.ContratoGeradoEm__c" or not clauses:
-        raise DataError("O escopo de datas do relatório mudou. Revise a consulta.")
-    try:
-        first, last = (date.fromisoformat(dates[key]) for key in ("startDate", "endDate"))
-    except (KeyError, ValueError, TypeError):
-        raise DataError("O relatório não informou um intervalo de datas válido.") from None
-    clauses.extend([f"ContratoGeradoEm__c >= {first.isoformat()}",
-                    f"ContratoGeradoEm__c <= {last.isoformat()}"])
-    return " AND ".join(clauses)
-
-
-def sales_query(metadata, today):
-    last = min(today, DEADLINE - timedelta(days=1))
-    if last < START:
-        return None
-    # Source sheet BF = IF(AM = blank; I; AM): confirmation, otherwise sale date.
-    period = (f"((DataConfirmacaoVenda2__c >= {START} AND DataConfirmacaoVenda2__c <= {last}) OR "
-              f"(DataConfirmacaoVenda2__c = null AND DataVenda__c >= {START} AND DataVenda__c <= {last}))")
-    return ("SELECT Id, IDOportunidade__c, DataConfirmacaoVenda2__c, DataVenda__c, "
-            "Valor_Real_de_Venda__c, Unidade_De_Neg_cio__c, Empreendimento__r.UnidadeDeNegocio__c, "
-            "Cotacao__r.Empreendimento__r.UnidadeDeNegocio__c FROM Opportunity WHERE " + report_where(metadata) +
-            " AND " + period + " ORDER BY Id ASC")
-
-
-def enterprise_unit(row):
-    """Prefer enterprise, then current quote's enterprise, then Opportunity."""
-    enterprise = row.get("Empreendimento__r")
-    if enterprise and enterprise.get("UnidadeDeNegocio__c"):
-        return enterprise.get("UnidadeDeNegocio__c")
-    enterprise = (row.get("Cotacao__r") or {}).get("Empreendimento__r")
-    if enterprise and enterprise.get("UnidadeDeNegocio__c"):
-        return enterprise.get("UnidadeDeNegocio__c")
-    return row.get("Unidade_De_Neg_cio__c")
+            raise DataError('Falha ao conectar ao Google Sheets. Confira a rede e as secrets da conta de serviço.') from None
+        except ValueError:
+            raise DataError('O Google Sheets retornou uma resposta inválida.') from None
 
 
 @st.cache_data(ttl=REFRESH_SECONDS, show_spinner=False, max_entries=4)
-def fetch_sales(user, password, token, today_iso, refresh_cycle=None):
-    sf = Salesforce(user, password, token)
-    metadata = sf.read(f"analytics/reports/{REPORT}/describe")["reportMetadata"]
-    today = date.fromisoformat(today_iso)
-    query = sales_query(metadata, today)
-    records = {}
-    rows = sf.query(query) if query else []
-    for row in rows:
-        if enterprise_unit(row) != BUSINESS_UNIT:
-            continue
-        raw_date = row.get("DataConfirmacaoVenda2__c") or row.get("DataVenda__c")
-        try:
-            confirmed = date.fromisoformat(raw_date)
-        except (TypeError, ValueError):
-            raise DataError("Há oportunidades sem uma data válida de confirmação ou venda.") from None
-        if not START <= confirmed < DEADLINE or confirmed > today:
-            raise DataError("A consulta retornou uma venda fora do período esperado.")
-        identity = row.get("Id")
-        if not identity:
-            raise DataError("Há oportunidades sem identificação única.")
-        record = (confirmed.isoformat(), str(amount({"value": row.get("Valor_Real_de_Venda__c")})))
-        if identity in records and records[identity] != record:
-            raise DataError("Uma oportunidade apareceu com datas ou valores divergentes.")
-        records[identity] = record
-    return list(records.values()), datetime.now(SAO_PAULO).strftime("%d/%m/%Y %H:%M")
+def fetch_sales(credentials, today_iso, refresh_cycle=None):
+    info = dict(credentials)
+    info['private_key'] = str(info.get('private_key', '')).replace('\\n', '\n')
+    if info.get('type') != 'service_account' or not info.get('client_email') or not info['private_key']:
+        raise DataError('Configure uma conta de serviço em [connections.gsheets], incluindo type, client_email e private_key.')
+    try:
+        auth = service_account.Credentials.from_service_account_info(
+            info, scopes=['https://www.googleapis.com/auth/spreadsheets.readonly'])
+    except (ValueError, TypeError, GoogleAuthError):
+        raise DataError('As secrets da conta de serviço Google são inválidas. Confira a chave privada e os campos informados.') from None
+    base = f'https://sheets.googleapis.com/v4/spreadsheets/{SPREADSHEET_ID}'
+    with AuthorizedSession(auth) as session:
+        metadata = google_get(session, base, {'fields': 'sheets.properties'})
+        sheet = next((item['properties'] for item in metadata.get('sheets', [])
+                      if item.get('properties', {}).get('sheetId') == SHEET_ID), None)
+        if not sheet or sheet.get('title') != SHEET_NAME:
+            raise DataError('A aba Controle de Vendas RJ - Periodo Macedo não foi localizada com o ID esperado.')
+        grid = sheet['gridProperties']
+        title = "'" + SHEET_NAME.replace("'", "''") + "'"
+        header_range = f'{title}!A1:{sheet_column(grid["columnCount"] - 1)}1'
+        header_response = google_get(session, base + '/values/' + quote(header_range, safe=''),
+                                     {'valueRenderOption': 'UNFORMATTED_VALUE'})
+        if not header_response.get('values'):
+            raise DataError('A aba de vendas está sem cabeçalhos.')
+        headers = header_response['values'][0]
+        indexes = [identity_index(headers), column_index(headers, 'Valor Real de Venda'),
+                   column_index(headers, 'Data da venda'), column_index(headers, 'Data Confirmação Venda 2.0')]
+        ranges = [f'{title}!{sheet_column(i)}2:{sheet_column(i)}{grid["rowCount"]}' for i in indexes]
+        payload = google_get(session, base + '/values:batchGet',
+                             {'ranges': ranges, 'valueRenderOption': 'UNFORMATTED_VALUE',
+                              'dateTimeRenderOption': 'SERIAL_NUMBER'})
+        blocks = payload.get('valueRanges', [])
+        if len(blocks) != len(ranges):
+            raise DataError('O Google Sheets retornou colunas incompletas.')
+        columns = [block.get('values', []) for block in blocks]
+        count = max((len(column) for column in columns), default=0)
+        values = [['ID da oportunidade', 'Valor Real de Venda', 'Data da venda', 'Data Confirmação Venda 2.0']]
+        values.extend([[column[row][0] if row < len(column) and column[row] else None
+                        for column in columns] for row in range(count)])
+    records, _ = parse_sheet_values(values, date.fromisoformat(today_iso))
+    return records, datetime.now(SAO_PAULO).strftime('%d/%m/%Y %H:%M')
 
 
 def totals(records, today):
@@ -405,26 +337,23 @@ def main():
 @st.fragment(run_every=REFRESH_SECONDS)
 def render_campaign(art):
     try:
-        credentials = st.secrets["salesforce"]
-        user, password, token = (str(credentials.get(key, "")) for key in ("USER", "PASSWORD", "TOKEN"))
-        if not all((user, password, token)):
-            raise DataError("Preencha USER, PASSWORD e TOKEN na seção [salesforce] dos secrets do Streamlit.")
-    except (FileNotFoundError, KeyError, DataError):
-        st.error("Configure os secrets do Streamlit: seção [salesforce] com USER, PASSWORD e TOKEN.")
+        credentials = dict(st.secrets["connections"]["gsheets"])
+    except (FileNotFoundError, KeyError):
+        st.error("Configure as secrets da conta de serviço na seção [connections.gsheets].")
         st.stop()
     today = datetime.now(SAO_PAULO).date()
     try:
-        with st.spinner("Consultando vendas confirmadas…"):
+        with st.spinner("Consultando vendas no Google Sheets…"):
             # A new cache key each 15-minute window guarantees a fresh query on
             # the automatic rerun, even if the previous fetch took a few seconds.
-            records, updated = fetch_sales(user, password, token, today.isoformat(),
+            records, updated = fetch_sales(credentials, today.isoformat(),
                                           refresh_cycle=int(time.time() // REFRESH_SECONDS))
             realized, remaining, days, daily = totals(records, today)
     except DataError as exc:
         st.error(str(exc))
         st.stop()
     except Exception:
-        st.error("Não foi possível validar o retorno do Salesforce. Tente atualizar novamente.")
+        st.error("Não foi possível validar os dados do Google Sheets. Confira a estrutura da aba e tente atualizar.")
         st.stop()
     progress = float(realized / GOAL)
     percent = f"{progress:.2%}".replace(".", ",")
@@ -454,12 +383,9 @@ def render_campaign(art):
         f'<img class="campaign-direcional" src="{art["logo-direcional.png"]}" alt="Direcional">'
         f'</div></div>', unsafe_allow_html=True,
     )
-    st.button("↻", type="primary", help="Atualizar dados do Salesforce", key="refresh_salesforce",
+    st.button("↻", type="primary", help="Atualizar dados do Google Sheets", key="refresh_gsheets",
               on_click=fetch_sales.clear)
 
 
 if __name__ == "__main__":
     main()
-
-
-
