@@ -382,29 +382,14 @@ def render_campaign(art):
         f'<img class="campaign-direcional" src="{art["logo"]}" alt="Direcional"></div>'
         f'</div></div>', unsafe_allow_html=True,
     )
-    demo_mode = st.query_params.get("teste") == "animacoes"
-    if state["loading"] or demo_mode:
-        st.markdown(f'<div class="refresh-loading{" demo" if demo_mode else ""}" role="status" aria-label="Aguardando atualização da planilha">'
+    if state["loading"]:
+        st.markdown('<div class="refresh-loading" role="status" aria-label="Aguardando atualização da planilha">'
                     '<i></i><i></i><i></i></div>', unsafe_allow_html=True)
-    if not state["loading"] or demo_mode:
+    if not state["loading"]:
         st.button("↻", type="primary", help="Atualizar dados do Google Sheets", key="refresh_gsheets",
                   on_click=request_refresh)
 
 
-    if demo_mode:
-        # Presentation-only preview: queries and the last valid values are unchanged.
-        st.markdown("""<style>
-        .refresh-loading.demo{animation:demo-dots-cycle 12s linear infinite}
-        .stApp:has(.refresh-loading.demo) .stButton{animation:demo-button-cycle 12s linear infinite}
-        @keyframes demo-dots-cycle{
-          0%,42%{opacity:0;visibility:hidden;transform:scale(.85)}
-          48%,92%{opacity:1;visibility:visible;transform:scale(1)}
-          98%,100%{opacity:0;visibility:hidden;transform:scale(.85)}}
-        @keyframes demo-button-cycle{
-          0%,40%{opacity:1;visibility:visible;transform:scale(1)}
-          46%,92%{opacity:0;visibility:hidden;transform:scale(.85)}
-          98%,100%{opacity:1;visibility:visible;transform:scale(1)}}
-        </style>""", unsafe_allow_html=True)
 
 
 def request_refresh():
