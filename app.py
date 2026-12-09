@@ -279,7 +279,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{heigh
 .brand-circle{position:absolute;left:-16%;top:-36%;width:50%;opacity:.18;pointer-events:none}
 .header-title{position:absolute;top:8%;left:7%;font-family:CampaignTitle,Arial,sans-serif;font-size:3.15cqw;font-weight:900;-webkit-text-stroke:.035cqw currentColor;line-height:1.25;letter-spacing:.04em}
 .header-title span{display:block}
-.house-icon{position:absolute;right:8%;top:9%;width:7.5%;opacity:.85}
+.brand-mark{position:absolute;right:8%;top:9%;height:15%;display:flex;align-items:center;gap:.35cqw}.brand-mark img{height:100%;width:4.2cqw;object-fit:contain}.brand-mark img:nth-child(2){opacity:.45}.brand-mark img:nth-child(3){opacity:.18}
  .metrics-panel{position:absolute;left:7%;right:7%;top:36%;height:38%;display:grid;grid-template-columns:25% 75%;grid-template-rows:62% 38%;border-radius:1.7cqw;overflow:hidden;box-shadow:0 1cqw 3cqw #00245330}
 .realized-block{grid-column:2;grid-row:1;background:#fff;color:#08468d;padding:1.8cqw 2.6cqw;display:flex;flex-direction:column;justify-content:center;gap:.6cqw}
 .eyebrow{font-size:1.05cqw;letter-spacing:.24em;font-weight:700;color:#9edfec}
@@ -290,7 +290,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{heigh
 .days-block{grid-column:1;grid-row:1 / 3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1cqw;background:#00a9ce;padding:2cqw;color:#fff}
 .days-number{font-size:7.8cqw;font-weight:800;line-height:1;letter-spacing:-.05em}.days-label{font-size:1.05cqw;line-height:1.6;text-align:center;text-transform:uppercase;letter-spacing:.12em}
 .campaign-progress{position:absolute;left:7%;right:7%;top:82%}
-.progress-top{display:flex;justify-content:space-between;font-size:1.1cqw;font-weight:700;letter-spacing:.08em;margin-bottom:1cqw}
+.progress-top{display:flex;justify-content:flex-end;font-size:1.1cqw;font-weight:700;letter-spacing:.08em;margin-bottom:1cqw}
 .campaign-track{height:1.2cqw;border-radius:2cqw;background:#ffffff24;overflow:hidden}
 .campaign-fill{height:100%;background:#c60036;border-radius:2cqw;position:relative;overflow:hidden}
 .campaign-fill:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 15%,#ffffff60 50%,transparent 85%);transform:translateX(-100%);animation:shine 3s linear infinite}
@@ -334,7 +334,7 @@ def render_campaign(art):
         f'<img class="brand-arrow" src="{art["arrow"]}" alt="">'
         f'<img class="brand-shape" src="{art["shape"]}" alt="">'
         f'<div class="header-title"><span>CRONÔMETRO</span><span>DA META</span></div>'
-        f'<img class="house-icon" src="{art["house"]}" alt="">'
+        f'<div class="brand-mark" aria-hidden="true"><img src="{art["arrow"]}" alt=""><img src="{art["arrow"]}" alt=""><img src="{art["arrow"]}" alt=""></div>'
         f'<div class="metrics-panel">'
         f'<div class="days-block"><span class="days-number">{days}</span>'
         f'<span class="days-label">{"DIA" if days == 1 else "DIAS"}<br>PARA CHEGAR LÁ</span></div>'
@@ -342,7 +342,7 @@ def render_campaign(art):
         f'<p class="realized-value">{money(realized)}</p></div>'
         f'<div class="goal-block"><p class="eyebrow">META</p>'
         f'<p class="goal-value">{money(GOAL)}</p></div></div>'
-        f'<div class="campaign-progress"><div class="progress-top"><span>CADA VENDA NOS LEVA MAIS LONGE</span>'
+        f'<div class="campaign-progress"><div class="progress-top">'
         f'<span>{percent} DA META</span></div>'
         f'<div class="campaign-track" role="progressbar" aria-label="Percentual da meta atingido" '
         f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{width:.2f}">'
