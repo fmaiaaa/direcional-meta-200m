@@ -294,7 +294,7 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{heigh
 .eyebrow{color:white}
 .goal-block{align-self:stretch;border-left:1px solid #ffffff70;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 1.2cqw;gap:1cqw;min-width:0}
 .campaign-progress{position:absolute;left:7%;right:7%;top:75%}
-.progress-top{display:flex;justify-content:flex-end;font-size:1.05cqw;font-weight:700;letter-spacing:.08em;margin-bottom:.6cqw}
+.progress-top{display:flex;justify-content:flex-end;font-size:1.9cqw;font-weight:700;letter-spacing:.08em;margin-bottom:.6cqw}
 .campaign-track{height:1.2cqw;border-radius:2cqw;background:#ffffff24;overflow:hidden}
 .campaign-fill{height:100%;background:#c60036;border-radius:2cqw;position:relative;overflow:hidden}
 .campaign-fill:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 15%,#ffffff60 50%,transparent 85%);transform:translateX(-100%);animation:shine 3s linear infinite}
