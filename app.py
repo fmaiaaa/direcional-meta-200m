@@ -285,7 +285,7 @@ def main():
     .campaign p{margin:0;line-height:1.1;font-weight:inherit}
     .campaign-cash{position:absolute;right:-4.167%;top:-5.556%;width:42.708%;height:42.685%;object-fit:contain;pointer-events:none}
     .campaign-tag{position:absolute;right:8.854%;top:3.704%;width:13.021%;height:29.537%;object-fit:contain;transform:rotate(10deg);pointer-events:none}
-    .campaign-logo{position:absolute;left:6.25%;top:8.333%;width:36.458%;height:15%;object-fit:contain;object-position:left}
+    .campaign-logo{position:absolute;left:6.25%;top:8.333%;width:36.458%;height:15%;display:flex;align-items:center;color:#fff;font-family:Arial,sans-serif;font-size:calc(var(--stage-w) * .036);font-weight:900;line-height:1.05;text-transform:uppercase;text-shadow:0 3px 12px #0008}
     .campaign-direcional{position:absolute;right:6.25%;bottom:5.926%;width:17.708%;height:4.26%;object-fit:contain}
     .campaign-content{position:absolute;left:6.25%;top:37.037%;width:87.5%;height:42.037%;display:grid;grid-template-columns:29.762% minmax(0,1fr);gap:2.083cqw}
     .days-card{background:#b61f24;border-radius:1.458cqw;padding:2.083cqw 2.5cqw;
@@ -363,7 +363,7 @@ def render_campaign(art):
         f'<div class="campaign">'
         f'<img class="campaign-cash" src="{art["cedulas.png"]}" alt="">'
         f'<img class="campaign-tag" src="{art["etiqueta-desconto.png"]}" alt="">'
-        f'<img class="campaign-logo" src="{art["logo-maratona-de-ofertas.png"]}" alt="Maratona de Ofertas">'
+        f'<div class="campaign-logo">Cronômetro da Meta</div>'
         f'<div class="campaign-content">'
         f'<div class="days-card"><p class="days-label">FALTAM</p>'
         f'<p class="days-number" data-wide="{str(days >= 100).lower()}">{days}</p>'
