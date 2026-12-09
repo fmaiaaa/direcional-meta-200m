@@ -221,7 +221,7 @@ def money(value):
 def money_millions(value):
     amount = value / Decimal("1000000")
     label = f"{amount:.1f}".rstrip("0").rstrip(".").replace(".", ",")
-    return label
+    return label + "M"
 
 
 def daily_sales(records, today):
@@ -343,9 +343,9 @@ def render_campaign(art):
         f'<div class="days-block"><span class="days-number">{days}</span>'
         f'<span class="days-label">{"DIA" if days == 1 else "DIAS"}<br>PARA CHEGAR LÁ</span></div>'
         f'<div class="sales-block"><div class="realized-block"><p class="eyebrow">META</p>'
-        f'<p class="goal-value" title="{money(GOAL)}">{money_millions(GOAL)}</p><p class="value-unit">R$ MILHÕES</p></div>'
+        f'<p class="goal-value" title="{money(GOAL)}">{money_millions(GOAL)}</p></div>'
         f'<div class="goal-block"><p class="eyebrow">REALIZADO</p>'
-        f'<p class="realized-value" title="{money(realized)}">{money_millions(realized)}</p><p class="value-unit">R$ MILHÕES</p></div></div></div>'
+        f'<p class="realized-value" title="{money(realized)}">{money_millions(realized)}</p></div></div></div>'
         f'<div class="campaign-progress"><div class="progress-top">'
         f'<span>{percent} DA META</span></div>'
         f'<div class="campaign-track" role="progressbar" aria-label="Percentual da meta atingido" '
